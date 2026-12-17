@@ -2,7 +2,7 @@
 # they expect the upstream CI environment (sandbox setup, PowerShell, locale,
 # timing of 16-core runners). Martelo CI excludes them; upstream CI covers them
 # for every release tag. Remove a line once the file passes here again.
-# Recorded 2026-12-17 against upstream 0.3.0-rc.3 (d87fa15e).
+# Recorded 2026-12-17 against upstream release 0.3.0-rc.3.
 packages/session/session-persistence-sqlite/tests/cold.spec.ts
 packages/experimental/exec-host/tests/sandbox.spec.ts
 packages/experimental/exec-host/tests/loader-composition.spec.ts
