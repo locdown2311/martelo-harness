@@ -138,7 +138,27 @@ declare module '@deepseek-ai/cordis' {
      * @returns headers passed to pi-ai after Harness attribution is applied.
      */
     'llm-pi-ai/request-headers'(request: PiAiRequestHeaderContext, headers: Headers, next: () => Headers): Headers
+    /**
+     * Choose the API key for one pi-ai credential resolution, before the
+     * profile's own `apiKeyEnv` reference is resolved. Runs for inference calls
+     * and model listing. A listener that returns a string overrides the
+     * profile credential for that resolution only; returning `undefined`
+     * leaves resolution to the profile. The returned key is validated like a
+     * stored key and never logged.
+     * @mode bail
+     * @param request - the route and the profile's credential reference.
+     * @returns the key to send, or `undefined` to resolve the profile credential.
+     */
+    'llm-pi-ai/api-key'(request: PiAiApiKeyRequest): string | undefined
   }
+}
+
+/** Routing facts given to `llm-pi-ai/api-key` listeners. */
+export interface PiAiApiKeyRequest {
+  /** Provider route being resolved. */
+  readonly provider: string
+  /** The profile's credential reference, when it names one. */
+  readonly apiKeyEnv?: string
 }
 
 const NS = 'llm-pi-ai'
@@ -256,6 +276,12 @@ export function apply(ctx: Context, config: Config): void {
     profile: ResolvedPiAiProviderProfile,
   ): Promise<string | undefined> => {
     const ref = profile.apiKeyEnv
+    const override = ctx.bail('llm-pi-ai/api-key', { provider, ...ref === undefined ? {} : { apiKeyEnv: ref } })
+    if (override !== undefined) {
+      const checked = normalizeApiKey(override)
+      if (checked.ok) return checked.value
+      throw new LlmError(`pi-ai route "${provider}": the key chosen by an llm-pi-ai/api-key listener is unusable`, INVALID_CREDENTIAL_CODE)
+    }
     // Only a profile that names no credential at all defers to pi-ai's
     // provider-native discovery. Once one is named, a miss must fail loud:
     // handing pi-ai `undefined` would let it pick up an unrelated ambient key

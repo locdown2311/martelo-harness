@@ -1175,6 +1175,38 @@ describe('provider profile lifecycle', () => {
     expect(server.headers[0]?.authorization).toBe('Bearer custom-ref-key')
   })
 
+  it('sends the key an llm-pi-ai/api-key listener chooses, for that route only', async () => {
+    const server = await mockServer([{ events: textEvents }, { events: textEvents }])
+    const ctx = await harness(server.url)
+    const seen: unknown[] = []
+    ctx.on('llm-pi-ai/api-key', (request) => {
+      seen.push(request)
+      return request.provider === 'deepseek' ? 'pooled-key' : undefined
+    })
+    await assemble(ctx, { model: 'deepseek-flash', messages: [] })
+    expect(server.headers[0]?.authorization).toBe('Bearer pooled-key')
+    expect(seen).toEqual([{ provider: 'deepseek', apiKeyEnv: 'PI_TEST_KEY' }])
+  })
+
+  it('falls back to the profile credential when no api-key listener answers', async () => {
+    const server = await mockServer([{ events: textEvents }])
+    const ctx = await harness(server.url)
+    ctx.on('llm-pi-ai/api-key', () => undefined)
+    await assemble(ctx, { model: 'deepseek-flash', messages: [] })
+    expect(server.headers[0]?.authorization).toBe('Bearer test-key')
+  })
+
+  it('refuses an unusable key from an api-key listener before any request', async () => {
+    const server = await mockServer([{ events: textEvents }])
+    const ctx = await harness(server.url)
+    ctx.on('llm-pi-ai/api-key', () => 'sk-\u{1F600}bad')
+    const result = await assemble(ctx, { model: 'deepseek-flash', messages: [] })
+    expect(result.finish).toMatchObject({ kind: 'error', failure: { code: 'INVALID_CREDENTIAL' } })
+    if (result.finish.kind !== 'error') throw new Error('expected an error finish')
+    expect(result.finish.failure.message).not.toContain('bad')
+    expect(server.requests).toHaveLength(0)
+  })
+
   it('fails a named-but-missing apiKeyEnv instead of using another ambient key', async () => {
     // The exact confusion this guards: the named reference is empty while an
     // unrelated provider key sits in the environment. Deferring to pi-ai's own
