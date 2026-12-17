@@ -26,17 +26,15 @@ import { DailyCounter, untilMidnightUtcMs } from './daily.ts'
 import { asideFor, KeyRotation } from './rotation.ts'
 import { RequestWindow, type WindowStatus } from './window.ts'
 
-export { budgetOf, RequestWindow, reserveOf, WINDOW_MS } from './window.ts'
+// Tests import the internal modules (window.ts, daily.ts, rotation.ts) directly;
+// other packages reach the limits through ctx.studioLlmLimits.
 export type { WindowStatus } from './window.ts'
-export { DailyCounter, untilMidnightUtcMs, utcDate } from './daily.ts'
-export type { DailyState } from './daily.ts'
-export { asideFor, KeyRotation } from './rotation.ts'
 
 export const name = 'studio-llm-limits'
 export const inject = ['llm']
 
 /** NVIDIA NIM free tier: 40 requests per minute per account. */
-export const NIM_RPM = 40
+const NIM_RPM = 40
 
 /** Limits of one provider route. */
 export interface RouteLimits {
