@@ -1,0 +1,153 @@
+# CI for the martelo-harness fork on GitHub-hosted runners, in tiers:
+# - pull requests: static gates, unit tests of the touched packages, their
+#   direct dependents and packages/studio/* (.github/martelo/select-tests.mjs),
+#   and the Linux smoke;
+# - upstream syncs (branch sync/* or changes under vendor/): the whole unit
+#   suite in four shards;
+# - pushes to master: static gates, selected tests, Linux and Windows smoke;
+# - nightly: the whole suite, for information.
+# Upstream test files that need the upstream CI environment are listed in
+# .github/martelo/known-env-failures.txt and excluded here; upstream CI covers
+# them for every release tag. This file never conflicts with upstream syncs.
+name: Martelo CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run the whole unit suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PRIMARY_NODE_VERSION: '^24.22.3'
+  # Never report CI runs to the production telemetry endpoint.
+  DSH_TELEMETRY_DISABLED: '1'
+  # Experimental TypeScript compiler switch (docs/development.md#typescript-project-layout).
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    if: github.repository == 'locdown2311/martelo-harness'
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      paths: ${{ steps.select.outputs.paths }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Select unit tests
+        id: select
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$FULL" = "true" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            node .github/martelo/select-tests.mjs HEAD --full
+          else
+            node .github/martelo/select-tests.mjs "$BASE"
+          fi
+
+  static:
+    if: github.repository == 'locdown2311/martelo-harness'
+    name: static gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check whitespace in the pull request's changes
+        if: github.event_name == 'pull_request'
+        run: git diff --check "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}"
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Run static gates
+        run: pnpm run check:ci:static
+
+  unit:
+    needs: plan
+    if: needs.plan.outputs.mode == 'selected'
+    name: unit tests (selected)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the native host addon
+        run: pnpm run build:native-system
+      - name: Run the selected unit tests
+        env:
+          SELECTED: ${{ needs.plan.outputs.paths }}
+        run: |
+          echo "Selected: $SELECTED"
+          mapfile -t excluded < <(grep -v '^#' .github/martelo/known-env-failures.txt | sed '/^$/d')
+          args=()
+          for file in "${excluded[@]}"; do args+=(--exclude "$file"); done
+          # shellcheck disable=SC2086
+          pnpm exec vitest run $SELECTED "${args[@]}" --testTimeout=20000
+
+  unit-full:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    name: unit tests ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the native host addon
+        run: pnpm run build:native-system
+      # Upstream shards the suite over 16-core runners; a 4-core runner needs
+      # the same split and a longer default per-test timeout. Tests that set
+      # their own timeout keep it.
+      - name: Run unit tests (shard ${{ matrix.shard }}/4)
+        run: |
+          mapfile -t excluded < <(grep -v '^#' .github/martelo/known-env-failures.txt | sed '/^$/d')
+          args=()
+          for file in "${excluded[@]}"; do args+=(--exclude "$file"); done
+          pnpm exec vitest run --shard=${{ matrix.shard }}/4 "${args[@]}" --testTimeout=20000
+
+  smoke:
+    if: github.repository == 'locdown2311/martelo-harness' && github.event_name != 'schedule'
+    uses: ./.github/workflows/martelo-smoke.yml
+    with:
+      windows: ${{ github.event_name != 'pull_request' }}
