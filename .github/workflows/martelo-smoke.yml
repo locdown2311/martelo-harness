@@ -52,7 +52,11 @@ jobs:
         run: |
           out=$(node --import tsx/esm apps/cli/src/bin.ts --profile headless --patch .github/martelo/smoke.overlay.yml "say hi" 2>"$RUNNER_TEMP/smoke.err")
           echo "$out"
-          if [ -s "$RUNNER_TEMP/smoke.err" ]; then cat "$RUNNER_TEMP/smoke.err"; exit 1; fi
+          if [ -s "$RUNNER_TEMP/smoke.err" ]; then
+            cat "$RUNNER_TEMP/smoke.err"
+            echo "::error title=smoke stderr::$(head -c 3000 "$RUNNER_TEMP/smoke.err" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
           grep -q 'martelo smoke ok' <<<"$out"
 
   windows:

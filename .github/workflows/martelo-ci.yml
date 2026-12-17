@@ -85,7 +85,23 @@ jobs:
       - name: Install (immutable)
         run: pnpm install --frozen-lockfile
       - name: Run static gates
-        run: pnpm run check:ci:static
+        run: |
+          set -o pipefail
+          pnpm run check:ci:static 2>&1 | tee "$RUNNER_TEMP/static.log"
+      # Job logs are not readable through every client, so the failed gates and
+      # their output also go to check-run annotations.
+      - name: Annotate failed gates
+        if: failure()
+        run: |
+          node -e '
+            const log = require("fs").readFileSync(process.argv[1], "utf8")
+            const blocks = log.split("\n== ").filter(b => b.startsWith("FAILED"))
+            for (const block of blocks.slice(0, 10)) {
+              const text = block.split("\nrun-gates: ")[0].slice(0, 3000)
+              const title = text.split("\n")[0]
+              console.log(`::error title=${title}::${text.replace(/%/g, "%25").replace(/\r/g, "").replace(/\n/g, "%0A")}`)
+            }
+          ' "$RUNNER_TEMP/static.log"
 
   unit:
     needs: plan
