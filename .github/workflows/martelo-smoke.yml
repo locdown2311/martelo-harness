@@ -1,0 +1,80 @@
+# Martelo smoke: boot the headless profile from source with the mock model
+# (.github/martelo/smoke.overlay.yml) and check that one task is answered end
+# to end through the Loader. Martelo CI calls it on every pull request (Linux)
+# and on master pushes (Linux and Windows); a release workflow calls it too.
+name: Martelo smoke
+
+on:
+  workflow_call:
+    inputs:
+      windows:
+        description: Also run on Windows
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Also run on Windows
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PRIMARY_NODE_VERSION: '^24.22.3'
+  # Never report CI runs to the production telemetry endpoint.
+  DSH_TELEMETRY_DISABLED: '1'
+  # Experimental TypeScript compiler switch (docs/development.md#typescript-project-layout).
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+
+jobs:
+  linux:
+    name: smoke (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the native host addon
+        run: pnpm run build:native-system
+      - name: Answer one task with the mock model
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-home
+        run: |
+          out=$(node --import tsx/esm apps/cli/src/bin.ts --profile headless --patch .github/martelo/smoke.overlay.yml "say hi")
+          echo "$out"
+          grep -q 'martelo smoke ok' <<<"$out"
+
+  windows:
+    if: inputs.windows
+    name: smoke (windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the native host addon
+        run: pnpm run build:native-system
+      - name: Answer one task with the mock model
+        env:
+          DSH_HOME: ${{ runner.temp }}\dsh-home
+        run: |
+          $out = node --import tsx/esm apps/cli/src/bin.ts --profile headless --patch .github/martelo/smoke.overlay.yml "say hi" | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch 'martelo smoke ok') { exit 1 }

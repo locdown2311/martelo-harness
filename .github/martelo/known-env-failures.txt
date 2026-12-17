@@ -1,0 +1,13 @@
+# Upstream test files that fail on GitHub-hosted ubuntu-latest runners because
+# they expect the upstream CI environment (sandbox setup, PowerShell, locale,
+# timing of 16-core runners). Martelo CI excludes them; upstream CI covers them
+# for every release tag. Remove a line once the file passes here again.
+# Recorded 2026-12-17 against upstream 0.3.0-rc.3 (d87fa15e).
+packages/session/session-persistence-sqlite/tests/cold.spec.ts
+packages/experimental/exec-host/tests/sandbox.spec.ts
+packages/experimental/exec-host/tests/loader-composition.spec.ts
+packages/experimental/exec-host/tests/daemon.spec.ts
+packages/terminal/terminal-bash/tests/local.spec.ts
+packages/shell/tool-pwsh-persistent/tests/loader-composition.spec.ts
+packages/experimental/client-ui-forge/tests/local-head.host.spec.ts
+packages/experimental/client-ui-forge/tests/lens-panel.host.spec.ts

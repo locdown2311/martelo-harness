@@ -1,0 +1,11 @@
+# Martelo smoke: boot the headless profile with the mock model and answer one
+# task end to end through the Loader. The workflow checks the printed reply.
+- insert:
+    - id: llm-mock
+      name: '@deepseek-ai/dsh-llm-mock'
+      config:
+        reply: martelo smoke ok
+- id: agent-default-model
+  config:
+    provider: mock
+    model: mock
