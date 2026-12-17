@@ -5,6 +5,15 @@
       name: '@deepseek-ai/dsh-llm-mock'
       config:
         reply: martelo smoke ok
+    # Real-composition check of dsh-studio-llm-limits: loaded through the
+    # Loader and admitting the smoke request on the mock route.
+    - id: studio-llm-limits
+      name: '@deepseek-ai/dsh-studio-llm-limits'
+      config:
+        routes:
+          mock:
+            rpm: 30
+            rpd: 100
 - id: agent-default-model
   config:
     provider: mock

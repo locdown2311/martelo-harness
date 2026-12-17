@@ -4983,6 +4983,39 @@ export type JournalMode = 'wal' | 'delete' | 'truncate' | 'persist'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-storage-sqlite -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-studio-llm-limits -->
+<a id="deepseek-aidsh-studio-llm-limits"></a>
+
+## `@deepseek-ai/dsh-studio-llm-limits`
+
+- `inject`: `llm`
+- `source`: [`packages/studio/llm-limits/src/index.ts`](../packages/studio/llm-limits/src/index.ts)
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /** Limits by provider route name, as selected by `GenerateOptions.provider`. */
+  routes: Record<string, RouteLimits>
+}
+
+/** Limits of one provider route. */
+export interface RouteLimits {
+  /** Requests per minute per account; zero disables the window. The `nim` preset defaults to 40. */
+  rpm?: number
+  /** Requests per UTC day per account; zero disables the cap. */
+  rpd?: number
+  /** Longest wait for a per-minute slot before failing with `RATE_LIMIT`. */
+  maxWaitSeconds?: number
+  /** Account shared by several routes (same endpoint and key); defaults to the route name. */
+  account?: string
+  /** Credential references of the keys to rotate; two or more enable rotation. */
+  keys?: string[]
+  /** Fills defaults for a known provider. */
+  preset?: 'nim'
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-studio-llm-limits -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-subagent -->
 <a id="deepseek-aidsh-subagent"></a>
 

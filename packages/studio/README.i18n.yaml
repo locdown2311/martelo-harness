@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/studio/README.md
+/:
+  en: abf8cb490835cde1
+  zh: 1376a99548b34754
+/studio-llama-studio-family:
+  en: 5d1080ec7f3b2290
+  zh: bef67c5610d1e7c6
+/studio-llama-studio-family/summary:
+  en: 03769ffd4a107cd0
+  zh: 98cdefbdbbc252e2
+/studio-llama-studio-family/table-of-contents:
+  en: 1eb35b015a6c423f
+  zh: a8a3dceee2c9e943
+/studio-llama-studio-family/packages:
+  en: 0b2092ff83c3f9a9
+  zh: fe5f8e2650edc449
+/studio-llama-studio-family/related-documentation:
+  en: 685a758a4955eb1e
+  zh: 7aa3fbe39a3086a7
+/studio-llama-studio-family/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

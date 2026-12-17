@@ -186,6 +186,8 @@ Plugins can contribute model-hidden transport metadata through the synchronous `
 
 This event covers inference calls with or without a Session id, including auxiliary calls, but excludes model discovery. A contributor exception or invalid HTTP header fails the call with `REQUEST_HEADERS` before inference dispatch; no partially prepared request is sent. The failure identifies the provider and includes the contributor's top-level error message, which must exclude credentials and header values. Native header validation can echo values in a `TypeError`, so TypeError details and non-Error throws receive safe guidance instead; nested causes remain attached to the thrown error but are not copied into the public failure. Contributions do not change messages, tool schemas, or the Session log. Direct `PiAiAdapter` consumers can supply the equivalent `prepareHeaders` callback.
 
+Plugins can choose the API key of one credential resolution through the synchronous `llm-pi-ai/api-key` bail event, which receives the route and the profile's `apiKeyEnv` reference. It runs before the reference is resolved, for inference calls and model listing; a returned string replaces the profile credential for that resolution only and is validated like a stored key, failing with `INVALID_CREDENTIAL` without echoing the value, while `undefined` leaves resolution to the profile. Key rotation plugins scope their answer to the request they dispatch.
+
 ### Source map
 
 | File | Role |
