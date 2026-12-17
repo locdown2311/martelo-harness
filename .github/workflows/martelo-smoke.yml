@@ -32,7 +32,7 @@ jobs:
   linux:
     name: smoke (linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v5.0.0
@@ -42,8 +42,10 @@ jobs:
           cache: pnpm
       - name: Install (immutable)
         run: pnpm install --frozen-lockfile
-      - name: Build the native host addon
-        run: pnpm run build:native-system
+      # The CLI runs from source, but Loader contributors such as typert load
+      # built lib/ output, as `pnpm dsh` expects after `pnpm run build`.
+      - name: Build artifacts
+        run: pnpm run build:artifacts
       - name: Answer one task with the mock model
         env:
           DSH_HOME: ${{ runner.temp }}/dsh-home
@@ -63,7 +65,7 @@ jobs:
     if: inputs.windows
     name: smoke (windows)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -76,8 +78,10 @@ jobs:
           cache: pnpm
       - name: Install (immutable)
         run: pnpm install --frozen-lockfile
-      - name: Build the native host addon
-        run: pnpm run build:native-system
+      # The CLI runs from source, but Loader contributors such as typert load
+      # built lib/ output, as `pnpm dsh` expects after `pnpm run build`.
+      - name: Build artifacts
+        run: pnpm run build:artifacts
       - name: Answer one task with the mock model
         env:
           DSH_HOME: ${{ runner.temp }}\dsh-home
